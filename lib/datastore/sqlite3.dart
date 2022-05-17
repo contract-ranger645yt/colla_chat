@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
-
 import 'datastore.dart';
 
 /**
@@ -18,7 +17,6 @@ class Sqlite3 extends DataStore {
    */
   open([String name = 'colla_chat.db']) async {
     var databasesPath = await getDatabasesPath();
-
     String path = join(databasesPath, name);
 
     db = await openDatabase(
