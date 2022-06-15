@@ -1,3 +1,5 @@
+import 'package:colla_chat/crypto/cryptography.dart';
+import 'package:colla_chat/entity/dht/myself.dart';
 import 'package:colla_chat/provider/linkman_data.dart';
 import 'package:colla_chat/service/chat/contact.dart';
 import 'package:flutter/cupertino.dart';
@@ -28,36 +30,36 @@ class _LinkmanAddWidgetState extends State<LinkmanAddWidget> {
   @override
   Widget build(BuildContext context) {
     Provider.of<LinkmenDataProvider>(context).linkmen;
-    TextEditingController nameController = TextEditingController();
-    nameController.addListener(() {
-      setState(() {
-        _name = nameController.text;
-      });
-    });
-    TextEditingController peerIdController = TextEditingController();
-    peerIdController.addListener(() {
-      setState(() {
-        _peerId = peerIdController.text;
-      });
-    });
-    TextEditingController mobileController = TextEditingController();
-    mobileController.addListener(() {
-      setState(() {
-        _mobile = mobileController.text;
-      });
-    });
-    TextEditingController emailController = TextEditingController();
-    emailController.addListener(() {
-      setState(() {
-        _email = emailController.text;
-      });
-    });
-    TextEditingController giveNameController = TextEditingController();
-    giveNameController.addListener(() {
-      setState(() {
-        _giveName = giveNameController.text;
-      });
-    });
+    // TextEditingController nameController = TextEditingController();
+    // nameController.addListener(() {
+    //   setState(() {
+    //     _name = nameController.text;
+    //   });
+    // });
+    // TextEditingController peerIdController = TextEditingController();
+    // peerIdController.addListener(() {
+    //   setState(() {
+    //     _peerId = peerIdController.text;
+    //   });
+    // });
+    // TextEditingController mobileController = TextEditingController();
+    // mobileController.addListener(() {
+    //   setState(() {
+    //     _mobile = mobileController.text;
+    //   });
+    // });
+    // TextEditingController emailController = TextEditingController();
+    // emailController.addListener(() {
+    //   setState(() {
+    //     _email = emailController.text;
+    //   });
+    // });
+    // TextEditingController giveNameController = TextEditingController();
+    // giveNameController.addListener(() {
+    //   setState(() {
+    //     _giveName = giveNameController.text;
+    //   });
+    // });
     return Card(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -174,8 +176,11 @@ class _LinkmanAddWidgetState extends State<LinkmanAddWidget> {
   Future<void> _add() async {
     if (_name != '') {
       var linkman = Linkman(_name);
+      linkman.ownerPeerId = myself.peerId;
       linkman.givenName = _giveName;
-      linkman.peerId = _peerId;
+      var keyPair = await cryptoGraphy.generateKeyPair();
+      var publicKey = await cryptoGraphy.exportPublicKey(keyPair);
+      linkman.peerId = publicKey;
       linkman.email = _email;
       linkman.mobile = _mobile;
       LinkmanService.instance.insert(linkman).then((value) {
