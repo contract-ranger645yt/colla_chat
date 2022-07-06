@@ -5,28 +5,19 @@ import '../tool/util.dart';
 
 /// 本地sqlite3的通用访问类，所有的表访问服务都是这个类的实例
 abstract class BaseService {
-  late String tableName;
-  late List<String> fields;
-  List<String>? indexFields;
+  final String tableName;
+  final List<String> fields;
+  final List<String>? indexFields;
   late DataStore dataStore;
 
-  /// 通用的初始化服务类的方法
-  static Future<BaseService> init(BaseService instance,
-      {required String tableName,
-      required List<String> fields,
-      List<String>? indexFields}) async {
-    instance.tableName = tableName;
-    instance.fields = fields;
-    instance.indexFields = indexFields;
+  BaseService(
+      {required this.tableName, required this.fields, this.indexFields});
 
-    return instance;
+  Future<dynamic> get(int id, {dynamic Function(Map)? post}) {
+    return findOne(where: 'id=?', whereArgs: [id], post: post);
   }
 
-  Future<Map?> get(int id) {
-    return dataStore.findOne(tableName, where: 'id=?', whereArgs: [id]);
-  }
-
-  Future<Map?> findOne(
+  Future<dynamic> findOne(
       {String? where,
       bool? distinct,
       List<String>? columns,
@@ -35,8 +26,9 @@ abstract class BaseService {
       String? having,
       String? orderBy,
       int? limit,
-      int? offset}) {
-    return dataStore.findOne(tableName,
+      int? offset,
+      dynamic Function(Map)? post}) async {
+    Map<dynamic, dynamic>? m = await dataStore.findOne(tableName,
         where: where,
         distinct: distinct,
         columns: columns,
@@ -46,14 +38,20 @@ abstract class BaseService {
         orderBy: orderBy,
         limit: limit,
         offset: offset);
+    if (m != null && post != null) {
+      var o = post(m);
+      return o;
+    }
+
+    return m;
   }
 
-  Future<List<Map>> findAll() {
-    return find();
+  Future<List<dynamic>> findAll({dynamic Function(Map)? post}) {
+    return find(post: post);
   }
 
   /// 原生的查询
-  Future<List<Map>> find(
+  Future<List<dynamic>> find(
       {String? where,
       bool? distinct,
       List<String>? columns,
@@ -62,8 +60,9 @@ abstract class BaseService {
       String? having,
       String? orderBy,
       int? limit,
-      int? offset}) {
-    return dataStore.find(tableName,
+      int? offset,
+      dynamic Function(Map)? post}) async {
+    var ms = await dataStore.find(tableName,
         where: where,
         distinct: distinct,
         columns: columns,
@@ -73,6 +72,17 @@ abstract class BaseService {
         orderBy: orderBy,
         limit: limit,
         offset: offset);
+
+    if (ms.isNotEmpty && post != null) {
+      List<dynamic> os = [];
+      for (var m in ms) {
+        var o = post(m);
+        os.add(o);
+      }
+      return os;
+    }
+
+    return ms;
   }
 
   /// 与find的不同是返回值是带有result，from，limit，total字段的对象
@@ -85,8 +95,9 @@ abstract class BaseService {
       String? having,
       String? orderBy,
       int limit = defaultLimit,
-      int offset = defaultOffset}) {
-    return dataStore.findPage(tableName,
+      int offset = defaultOffset,
+      dynamic Function(Map)? post}) async {
+    var page = await dataStore.findPage(tableName,
         where: where,
         distinct: distinct,
         columns: columns,
@@ -96,17 +107,29 @@ abstract class BaseService {
         orderBy: orderBy,
         limit: limit,
         offset: offset);
+    var ms = page.data;
+    if (ms.isNotEmpty && post != null) {
+      List<dynamic> os = [];
+      for (var m in ms) {
+        var o = post(m);
+        os.add(o);
+      }
+      page.data = os;
+    }
+
+    return page;
   }
 
   /// 与find的区别是condi是普通对象，采用等于条件
-  Future<List<Map>> seek(Map<String, Object> whereBean,
+  Future<List<dynamic>> seek(Map<String, Object> whereBean,
       {bool? distinct,
       List<String>? columns,
       String? groupBy,
       String? having,
       String? orderBy,
       int? limit,
-      int? offset}) {
+      int? offset,
+      dynamic Function(Map)? post}) {
     var where = '1=1';
     List<Object> whereArgs = [];
     for (var key in whereBean.keys) {
@@ -114,7 +137,7 @@ abstract class BaseService {
       where = '$where and $key=?';
       whereArgs.add(value!);
     }
-    return dataStore.find(tableName,
+    return find(
         where: where,
         distinct: distinct,
         columns: columns,
@@ -123,7 +146,8 @@ abstract class BaseService {
         having: having,
         orderBy: orderBy,
         limit: limit,
-        offset: offset);
+        offset: offset,
+        post: post);
   }
 
   Future<int> insert(dynamic entity, [dynamic? ignore, dynamic? parent]) {
@@ -159,20 +183,21 @@ abstract class BaseService {
     }
   }
 
-  Future<List<Map>> findByStatus(String status) async {
+  Future<List<dynamic>> findByStatus(String status,
+      {Object Function(Map)? post}) async {
     var where = 'status = ?';
     var whereArgs = [status];
-    var es = await find(where: where, whereArgs: whereArgs);
+    var es = await find(where: where, whereArgs: whereArgs, post: post);
 
     return es;
   }
 
-  Future<List<Map>> findEffective() async {
-    return await findByStatus(EntityStatus.Effective.name);
+  Future<List<dynamic>> findEffective({Object Function(Map)? post}) async {
+    return await findByStatus(EntityStatus.Effective.name, post: post);
   }
 
-  Future<Map?> findOneEffective() async {
-    var es = await findByStatus(EntityStatus.Effective.name);
+  Future<dynamic> findOneEffective({Object Function(Map)? post}) async {
+    var es = await findByStatus(EntityStatus.Effective.name, post: post);
     if (es.isNotEmpty) {
       return es[0];
     }
