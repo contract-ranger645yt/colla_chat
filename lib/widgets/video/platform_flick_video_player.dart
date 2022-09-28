@@ -13,73 +13,66 @@ import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 class FlickMediaSource {
-  static Future<FlickManager> media({String? filename, Uint8List? data}) async {
-    FlickManager flickManager;
+  static Future<VideoPlayerController> media(
+      {String? filename, Uint8List? data}) async {
+    VideoPlayerController videoPlayerController;
     if (filename != null) {
       if (filename.startsWith('assets/')) {
-        flickManager = FlickManager(
-            videoPlayerController: VideoPlayerController.asset(filename));
+        videoPlayerController = VideoPlayerController.asset(filename);
       } else if (filename.startsWith('http')) {
-        flickManager = FlickManager(
-            videoPlayerController: VideoPlayerController.network(filename));
+        videoPlayerController = VideoPlayerController.network(filename);
       } else {
-        flickManager = FlickManager(
-            videoPlayerController: VideoPlayerController.file(File(filename)));
+        videoPlayerController = VideoPlayerController.file(File(filename));
       }
     } else {
       data = data ?? Uint8List.fromList([]);
       filename = await FileUtil.writeTempFile(data, '');
-      flickManager = FlickManager(
-          videoPlayerController: VideoPlayerController.file(File(filename)));
+      videoPlayerController = VideoPlayerController.file(File(filename));
     }
+    await videoPlayerController.initialize();
 
-    return flickManager;
+    return videoPlayerController;
   }
 
-  static Future<List<FlickManager>> playlist(List<String> filenames) async {
-    List<FlickManager> flickManagers = [];
+  static Future<List<VideoPlayerController>> playlist(
+      List<String> filenames) async {
+    List<VideoPlayerController> playlist = [];
     for (var filename in filenames) {
-      flickManagers.add(await media(filename: filename));
+      playlist.add(await media(filename: filename));
     }
 
-    return flickManagers;
+    return playlist;
   }
 }
 
 ///基于flick实现的媒体播放器和记录器，
 class FlickVideoPlayerController extends AbstractMediaPlayerController {
-  final List<FlickManager> _flickManagers = [];
+  List<VideoPlayerController> playlist = [];
   int? _currentIndex;
+  FlickManager? _flickManager;
 
   FlickVideoPlayerController();
 
   _open({bool autoStart = false}) {}
 
-  FlickManager? get current {
+  VideoPlayerController? get current {
     if (_currentIndex != null &&
         _currentIndex! >= 0 &&
-        _currentIndex! < _flickManagers.length) {
-      return _flickManagers[_currentIndex!];
+        _currentIndex! < playlist.length) {
+      return playlist[_currentIndex!];
     }
     return null;
   }
 
   @override
   PlayerStatus get status {
-    FlickManager? current = this.current;
-    if (current != null) {
-      if (current.flickVideoManager!.isPlaying) {
-        return PlayerStatus.playing;
-      }
-      if (current.flickVideoManager!.isBuffering) {
-        return PlayerStatus.buffering;
-      }
-      if (current.flickVideoManager!.isVideoEnded) {
-        return PlayerStatus.completed;
-      }
-      if (current.flickVideoManager!.isVideoInitialized) {
-        return PlayerStatus.init;
-      }
+    VideoPlayerValue value = current!.value;
+    if (value.isPlaying) {
+      return PlayerStatus.playing;
+    } else if (value.isBuffering) {
+      return PlayerStatus.buffering;
+    } else if (value.isInitialized) {
+      return PlayerStatus.init;
     }
 
     return PlayerStatus.stop;
@@ -88,32 +81,97 @@ class FlickVideoPlayerController extends AbstractMediaPlayerController {
   ///基本的视频控制功能
   @override
   play() {
-    current?.flickControlManager?.play();
+    if (current != null) {
+      _flickManager = FlickManager(videoPlayerController: current!);
+      _flickManager!.flickControlManager?.play();
+    }
   }
 
   @override
   seek(Duration position, {int? index}) {
-    current?.flickControlManager?.seekTo(position);
+    if (_flickManager != null) {
+      _flickManager?.flickControlManager?.seekTo(position);
+    }
   }
 
   @override
   pause() {
-    current?.flickControlManager?.pause();
+    if (_flickManager != null) {
+      _flickManager?.flickControlManager?.pause();
+    }
+  }
+
+  @override
+  resume() {
+    if (_flickManager != null) {
+      _flickManager?.flickControlManager?.play();
+    }
   }
 
   @override
   stop() {
-    current?.flickControlManager?.pause();
+    if (_flickManager != null) {
+      _flickManager?.flickControlManager?.pause();
+    }
+  }
+
+  @override
+  Future<Duration?> getBufferedPosition() async {
+    if (_flickManager != null) {
+      return Future.value(_flickManager
+          ?.flickVideoManager?.videoPlayerValue?.buffered[0].start);
+    }
+    return null;
+  }
+
+  @override
+  Future<Duration?> getDuration() async {
+    if (_flickManager != null) {
+      return Future.value(
+          _flickManager?.flickVideoManager?.videoPlayerValue?.duration);
+    }
+    return null;
+  }
+
+  @override
+  Future<Duration?> getPosition() async {
+    if (_flickManager != null) {
+      return Future.value(
+          _flickManager?.flickVideoManager?.videoPlayerValue?.position);
+    }
+    return null;
+  }
+
+  @override
+  Future<double> getSpeed() {
+    double speed = 1.0;
+    if (_flickManager != null) {
+      speed = _flickManager!.flickVideoManager!.videoPlayerValue!.playbackSpeed;
+    }
+    return Future.value(speed);
+  }
+
+  @override
+  Future<double> getVolume() {
+    double volume = 1.0;
+    if (_flickManager != null) {
+      volume = _flickManager!.flickVideoManager!.videoPlayerValue!.volume;
+    }
+    return Future.value(volume);
   }
 
   @override
   setVolume(double volume) {
-    current?.flickControlManager?.setVolume(volume);
+    if (_flickManager != null) {
+      _flickManager?.flickControlManager?.setVolume(volume);
+    }
   }
 
   @override
   setSpeed(double speed) {
-    current?.flickControlManager?.setPlaybackSpeed(speed);
+    if (_flickManager != null) {
+      _flickManager?.flickControlManager?.setPlaybackSpeed(speed);
+    }
   }
 
   takeSnapshot(
@@ -125,55 +183,42 @@ class FlickVideoPlayerController extends AbstractMediaPlayerController {
   @override
   dispose() {
     super.dispose();
-    current!.dispose();
+    if (_flickManager != null) {
+      _flickManager!.dispose();
+      _flickManager = null;
+    }
   }
 
   ///下面是播放列表的功能
   @override
   add({String? filename, Uint8List? data}) async {
-    FlickManager flickManager =
+    VideoPlayerController controller =
         await FlickMediaSource.media(filename: filename, data: data);
-    _flickManagers.add(flickManager);
-    _currentIndex = _flickManagers.length - 1;
+    playlist.add(controller);
+    _currentIndex = playlist.length - 1;
     play();
   }
 
   @override
   remove(int index) {
-    if (index >= 0 && index < _flickManagers.length) {
-      FlickManager flickManager = _flickManagers[index];
-      flickManager.dispose();
-      _flickManagers.removeAt(index);
+    if (index >= 0 && index < playlist.length) {
+      VideoPlayerController controller = playlist.removeAt(index);
+      controller.dispose();
     }
   }
 
   @override
   insert(int index, {String? filename, Uint8List? data}) async {
-    FlickManager flickManager =
+    VideoPlayerController controller =
         await FlickMediaSource.media(filename: filename, data: data);
-    _flickManagers.insert(index, flickManager);
-  }
-
-  @override
-  next() {
-    _currentIndex = _currentIndex! + 1;
-  }
-
-  @override
-  previous() {
-    _currentIndex = _currentIndex! - 1;
-  }
-
-  @override
-  setCurrentIndex(int? index) {
-    _currentIndex = index;
+    playlist.insert(index, controller);
   }
 
   @override
   move(int initialIndex, int finalIndex) {
-    var flickManager = _flickManagers[initialIndex];
-    _flickManagers[initialIndex] = _flickManagers[finalIndex];
-    _flickManagers[finalIndex] = flickManager;
+    VideoPlayerController controller = playlist[initialIndex];
+    playlist[initialIndex] = playlist[finalIndex];
+    playlist[finalIndex] = controller;
   }
 
   buildVideoWidget({
@@ -203,7 +248,6 @@ class FlickVideoPlayerController extends AbstractMediaPlayerController {
 
   _buildVideoWidget({
     Key? key,
-    required FlickManager flickManager,
     Widget flickVideoWithControls =
         const FlickVideoWithControls(controls: FlickPortraitControls()),
     Widget? flickVideoWithControlsFullscreen,
@@ -224,7 +268,7 @@ class FlickVideoPlayerController extends AbstractMediaPlayerController {
   }) {
     return FlickVideoPlayer(
       key: key,
-      flickManager: flickManager,
+      flickManager: _flickManager!,
       flickVideoWithControls: flickVideoWithControls,
       flickVideoWithControlsFullscreen: flickVideoWithControlsFullscreen,
       systemUIOverlay: systemUIOverlay,
@@ -239,51 +283,7 @@ class FlickVideoPlayerController extends AbstractMediaPlayerController {
   }
 
   @override
-  int? currentIndex() {
-    return _currentIndex;
-  }
-
-  @override
-  Future<Duration?> getBufferedPosition() {
-    // TODO: implement getBufferedPosition
-    throw UnimplementedError();
-  }
-
-  @override
-  Future<Duration?> getDuration() {
-    // TODO: implement getDuration
-    throw UnimplementedError();
-  }
-
-  @override
-  Future<Duration?> getPosition() {
-    // TODO: implement getPosition
-    throw UnimplementedError();
-  }
-
-  @override
-  double getSpeed() {
-    // TODO: implement getSpeed
-    throw UnimplementedError();
-  }
-
-  @override
-  double getVolume() {
-    // TODO: implement getVolume
-    throw UnimplementedError();
-  }
-
-  @override
-  resume() {
-    // TODO: implement resume
-    throw UnimplementedError();
-  }
-
-  @override
-  setShuffleModeEnabled(bool enabled) {
-    // TODO: implement setShuffleModeEnabled
-    throw UnimplementedError();
-  }
+  setShuffleModeEnabled(bool enabled) {}
 }
 
 ///采用flick-video-player实现的视频播放器，用于移动设备和web，内部实现采用video_player
@@ -327,7 +327,7 @@ class _PlatformFlickVideoPlayerState extends State<PlatformFlickVideoPlayer> {
         }
       },
       child: FlickVideoPlayer(
-        flickManager: widget.controller.current!,
+        flickManager: widget.controller._flickManager!,
         flickVideoWithControls: FlickVideoWithControls(
           playerLoadingFallback: Positioned.fill(
             child: Stack(
@@ -352,7 +352,7 @@ class _PlatformFlickVideoPlayerState extends State<PlatformFlickVideoPlayer> {
           ),
           controls: FeedPlayerPortraitControls(
             flickMultiManager: widget.controller,
-            flickManager: widget.controller.current,
+            flickManager: widget.controller._flickManager,
           ),
         ),
         flickVideoWithControlsFullscreen: FlickVideoWithControls(
@@ -404,7 +404,7 @@ class _PlatformFlickVideoPlayerState extends State<PlatformFlickVideoPlayer> {
 
   ///播放列表
   Widget _buildPlaylist(BuildContext context) {
-    List<FlickManager> playlist = widget.controller._flickManagers;
+    List<VideoPlayerController> playlist = widget.controller.playlist;
     return Column(children: [
       Card(
         color: Colors.white.withOpacity(0.5),
@@ -454,7 +454,7 @@ class _PlatformFlickVideoPlayerState extends State<PlatformFlickVideoPlayer> {
                         style: const TextStyle(fontSize: 14.0),
                       ),
                       title: Text(
-                        playlist[index].toString(),
+                        playlist[index].dataSource.toString(),
                         style: const TextStyle(fontSize: 14.0),
                       ),
                     );
@@ -487,7 +487,6 @@ class _PlatformFlickVideoPlayerState extends State<PlatformFlickVideoPlayer> {
     ]);
   }
 }
-
 
 ///视频播放器的控制面板
 class PlatformFlickControllerPanel extends StatefulWidget {
@@ -565,48 +564,56 @@ class _PlatformFlickControllerPanelState
 
   ///音量按钮
   Widget _buildVolumeButton(BuildContext context) {
-    var label = widget.controller.getVolume().toStringAsFixed(1);
-    return Ink(
-        child: InkWell(
-      child: Row(children: [
-        const Icon(Icons.volume_up_rounded, size: 24),
-        Text(label ?? '')
-      ]),
-      onTap: () {
-        MediaPlayerSliderUtil.showSliderDialog(
-          context: context,
-          title: "Adjust volume",
-          divisions: 10,
-          min: 0.0,
-          max: 1.0,
-          value: widget.controller.getVolume(),
-          onChanged: widget.controller.setVolume,
-        );
-      },
-    ));
+    return FutureBuilder<double>(
+        future: widget.controller.getVolume(),
+        builder: (context, snapshot) {
+          var label = snapshot.data!.toStringAsFixed(1);
+          return Ink(
+              child: InkWell(
+                child: Row(children: [
+                  const Icon(Icons.volume_up_rounded, size: 24),
+                  Text(label ?? '')
+                ]),
+                onTap: () {
+                  MediaPlayerSliderUtil.showSliderDialog(
+                    context: context,
+                    title: "Adjust volume",
+                    divisions: 10,
+                    min: 0.0,
+                    max: 1.0,
+                    value: snapshot.data!,
+                    onChanged: widget.controller.setVolume,
+                  );
+                },
+              ));
+        });
   }
 
   ///速度按钮
   Widget _buildSpeedButton(BuildContext context) {
-    var label = widget.controller.getSpeed().toStringAsFixed(1);
-    return Ink(
-        child: InkWell(
-      child: Row(children: [
-        const Icon(Icons.speed_rounded, size: 24),
-        Text(label ?? '')
-      ]),
-      onTap: () {
-        MediaPlayerSliderUtil.showSliderDialog(
-          context: context,
-          title: "Adjust speed",
-          divisions: 10,
-          min: 0.5,
-          max: 1.5,
-          value: widget.controller.getSpeed(),
-          onChanged: widget.controller.setSpeed,
-        );
-      },
-    ));
+    return FutureBuilder<double>(
+        future: widget.controller.getVolume(),
+        builder: (context, snapshot) {
+          var label = snapshot.data!.toStringAsFixed(1);
+          return Ink(
+              child: InkWell(
+                child: Row(children: [
+                  const Icon(Icons.speed_rounded, size: 24),
+                  Text(label ?? '')
+                ]),
+                onTap: () {
+                  MediaPlayerSliderUtil.showSliderDialog(
+                    context: context,
+                    title: "Adjust speed",
+                    divisions: 10,
+                    min: 0.5,
+                    max: 1.5,
+                    value: snapshot.data!,
+                    onChanged: widget.controller.setSpeed,
+                  );
+                },
+              ));
+        });
   }
 
   Widget _buildComplexControlPanel(BuildContext context) {
