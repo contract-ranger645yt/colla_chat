@@ -6,7 +6,35 @@ import 'package:colla_chat/widgets/media/platform_media_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
-class PlatformMediaPlayer {
+class PlatformMediaPlayerWidget {
+  static SliderThemeData buildSliderTheme(BuildContext context) {
+    return SliderTheme.of(context).copyWith(
+        trackShape: null,
+        //轨道的形状
+        trackHeight: 2,
+        //trackHeight：滑轨的高度
+
+        //activeTrackColor: Colors.blue,
+        //已滑过轨道的颜色
+        //inactiveTrackColor: Colors.greenAccent,
+        //未滑过轨道的颜色
+
+        //thumbColor: Colors.red,
+        //滑块中心的颜色（小圆头的颜色）
+        //overlayColor: Colors.greenAccent,
+        //滑块边缘的颜色
+
+        thumbShape: const RoundSliderThumbShape(
+          //可继承SliderComponentShape自定义形状
+          disabledThumbRadius: 15, //禁用时滑块大小
+          enabledThumbRadius: 6, //滑块大小
+        ),
+        overlayShape: const RoundSliderOverlayShape(
+          //可继承SliderComponentShape自定义形状
+          overlayRadius: 14, //滑块外圈大小
+        ));
+  }
+
   ///显示播放列表按钮
   static Widget buildPlaylistVisibleButton(
       BuildContext context, AbstractMediaPlayerController controller) {
@@ -114,59 +142,28 @@ class PlatformMediaPlayer {
     return container;
   }
 
-  static void showSliderDialog({
+  static Widget buildSliderWidget({
     required BuildContext context,
-    required String title,
     required int divisions,
     required double min,
     required double max,
-    String suffix = '',
     required double value,
-    Stream<dynamic>? stream,
     required ValueChanged<double> onChanged,
   }) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title, textAlign: TextAlign.center),
-        content: StreamBuilder<dynamic>(
-          stream: stream,
-          builder: (context, snapshot) {
-            var label = '1.0';
-            if (snapshot.data != null) {
-              var data = snapshot.data;
-              // if (data is GeneralState) {
-              //   GeneralState generalState = data;
-              //   label = '${generalState.volume.toStringAsFixed(1)}$suffix';
-              // }
-              if (data is double) {
-                label = '${data.toStringAsFixed(1)}$suffix';
-              }
-            }
-            return SizedBox(
-              height: 100.0,
-              child: Column(
-                children: [
-                  Text(label,
-                      style: const TextStyle(
-                          fontFamily: 'Fixed',
-                          fontWeight: FontWeight.bold,
-                          fontSize: 24.0)),
-                  RotatedBox(
-                      quarterTurns: 0,
-                      child: Slider(
-                        divisions: divisions,
-                        min: min,
-                        max: max,
-                        value: value,
-                        onChanged: onChanged,
-                      )),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
+    var sliderThemeData = buildSliderTheme(context);
+    return SizedBox(
+      width: 100.0,
+      child: RotatedBox(
+          quarterTurns: 0,
+          child: SliderTheme(
+              data: sliderThemeData,
+              child: Slider(
+                //divisions: divisions,
+                min: min,
+                max: max,
+                value: value,
+                onChanged: onChanged,
+              ))),
     );
   }
 
@@ -176,30 +173,30 @@ class PlatformMediaPlayer {
     return FutureBuilder<double>(
         future: controller.getVolume(),
         builder: (context, snapshot) {
-          var label = '1.0';
-          if (snapshot.data != null) {
-            label = snapshot.data!.toStringAsFixed(1);
+          if (snapshot.data == null) {
+            return _buildProgressIndicator();
           }
-          return Ink(
-              child: InkWell(
-            child: Row(children: [
-              const Icon(Icons.volume_up_rounded, size: 24),
-              Text(label ?? '')
-            ]),
-            onTap: () {
-              if (snapshot.data != null) {
-                showSliderDialog(
+          return Row(children: [
+            Ink(
+                child: InkWell(
+              child: const Icon(Icons.volume_up_rounded, size: 24),
+              onTap: () {
+                var volumeSlideVisible = controller.volumeSlideVisible;
+                controller.volumeSlideVisible = !volumeSlideVisible;
+              },
+            )),
+            Text(snapshot.data!.toStringAsFixed(1)),
+            Visibility(
+                visible: controller.volumeSlideVisible,
+                child: buildSliderWidget(
                   context: context,
-                  title: "Adjust volume",
                   divisions: 10,
                   min: 0.0,
                   max: 1.0,
                   value: snapshot.data!,
                   onChanged: controller.setVolume,
-                );
-              }
-            },
-          ));
+                )),
+          ]);
         });
   }
 
@@ -207,32 +204,32 @@ class PlatformMediaPlayer {
   static Widget buildSpeedButton(
       BuildContext context, AbstractMediaPlayerController controller) {
     return FutureBuilder<double>(
-        future: controller.getVolume(),
+        future: controller.getSpeed(),
         builder: (context, snapshot) {
-          var label = '1.0';
-          if (snapshot.data != null) {
-            label = snapshot.data!.toStringAsFixed(1);
+          if (snapshot.data == null) {
+            return _buildProgressIndicator();
           }
-          return Ink(
-              child: InkWell(
-            child: Row(children: [
-              const Icon(Icons.speed_rounded, size: 24),
-              Text(label ?? '')
-            ]),
-            onTap: () {
-              if (snapshot.data != null) {
-                showSliderDialog(
+          return Row(children: [
+            Ink(
+                child: InkWell(
+              child: const Icon(Icons.speed_rounded, size: 24),
+              onTap: () {
+                var speedSlideVisible = controller.speedSlideVisible;
+                controller.speedSlideVisible = !speedSlideVisible;
+              },
+            )),
+            Text(snapshot.data!.toStringAsFixed(1)),
+            Visibility(
+                visible: controller.speedSlideVisible,
+                child: buildSliderWidget(
                   context: context,
-                  title: "Adjust speed",
                   divisions: 10,
                   min: 0.5,
                   max: 1.5,
                   value: snapshot.data!,
                   onChanged: controller.setSpeed,
-                );
-              }
-            },
-          ));
+                ))
+          ]);
         });
   }
 
@@ -242,7 +239,9 @@ class PlatformMediaPlayer {
     PlayerStatus status = controller.status;
     List<Widget> widgets = [];
 
-    if (status == PlayerStatus.init && status == PlayerStatus.stop) {
+    if (status == PlayerStatus.init ||
+        status == PlayerStatus.pause ||
+        status == PlayerStatus.stop) {
       widgets.add(Ink(
           child: InkWell(
         onTap: controller.play,
@@ -277,13 +276,13 @@ class PlatformMediaPlayer {
       mainAxisSize: MainAxisSize.min,
       children: [
         buildVolumeButton(context, controller),
-        const SizedBox(
-          width: 25,
-        ),
+        // const SizedBox(
+        //   width: 25,
+        // ),
         buildComplexPlayPanel(context, controller),
-        const SizedBox(
-          width: 25,
-        ),
+        // const SizedBox(
+        //   width: 25,
+        // ),
         buildSpeedButton(context, controller),
       ],
     );
@@ -304,7 +303,10 @@ class PlatformMediaPlayer {
       onTap: controller.previous,
       child: const Icon(Icons.skip_previous_rounded, size: 36),
     )));
-    if (status == PlayerStatus.stop || status == PlayerStatus.completed) {
+    if (status == PlayerStatus.init ||
+        status == PlayerStatus.pause ||
+        status == PlayerStatus.stop ||
+        status == PlayerStatus.completed) {
       widgets.add(Ink(
           child: InkWell(
         onTap: controller.play,
@@ -349,13 +351,26 @@ class PlatformMediaPlayer {
       future: getPositionState(context, controller),
       builder: (context, snapshot) {
         PositionData? positionData = snapshot.data;
-        return MediaPlayerSlider(
-          duration: positionData!.duration,
-          position: positionData!.position,
-          bufferedPosition: positionData.bufferedPosition,
-          onChangeEnd: controller.seek,
-        );
+        if (positionData != null) {
+          return MediaPlayerSlider(
+            duration: positionData!.duration,
+            position: positionData!.position,
+            bufferedPosition: positionData.bufferedPosition,
+            onChangeEnd: controller.seek,
+          );
+        } else {
+          return _buildProgressIndicator();
+        }
       },
+    );
+  }
+
+  static Container _buildProgressIndicator() {
+    return Container(
+      margin: const EdgeInsets.all(8.0),
+      width: 24.0,
+      height: 24.0,
+      child: const CircularProgressIndicator(),
     );
   }
 
@@ -411,9 +426,9 @@ class PlatformMediaPlayer {
       Widget controllerPanel;
       if (simple) {
         controllerPanel =
-            PlatformMediaPlayer.buildSimpleControllerPanel(context, controller);
+            PlatformMediaPlayerWidget.buildSimpleControllerPanel(context, controller);
       } else {
-        controllerPanel = PlatformMediaPlayer.buildComplexControllerPanel(
+        controllerPanel = PlatformMediaPlayerWidget.buildComplexControllerPanel(
             context, controller);
       }
       controls.add(controllerPanel);
@@ -422,7 +437,7 @@ class PlatformMediaPlayer {
       Column(children: controls),
       Visibility(
           visible: controller.playlistVisible,
-          child: PlatformMediaPlayer.buildPlaylist(context, controller))
+          child: PlatformMediaPlayerWidget.buildPlaylist(context, controller))
     ]);
   }
 
