@@ -34,7 +34,7 @@ class LinkmanGroupAddWidget extends StatefulWidget with TileDataMixin {
   String get routeName => 'linkman_group_add';
 
   @override
-  String get title => 'LinmkmanGroupAdd';
+  String get title => 'LinkmanGroupAdd';
 
   @override
   bool get withLeading => true;
