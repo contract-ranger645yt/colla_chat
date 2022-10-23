@@ -71,7 +71,9 @@ class _P2pLinkmanAddWidgetState extends State<P2pLinkmanAddWidget> {
           ),
         ));
 
-    return searchTextField;
+    return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 15.0),
+        child: searchTextField);
   }
 
   Future<void> _responsePeerClients(ChainMessage chainMessage) async {
@@ -86,8 +88,8 @@ class _P2pLinkmanAddWidgetState extends State<P2pLinkmanAddWidget> {
       List<TileData> tiles = [];
       if (peerClients.isNotEmpty) {
         for (var peerClient in peerClients) {
-          var title = peerClient.name ?? '';
-          var subtitle = peerClient.peerId ?? '';
+          var title = peerClient.name;
+          var subtitle = peerClient.peerId;
           TileData tile = TileData(
               title: title,
               subtitle: subtitle,
