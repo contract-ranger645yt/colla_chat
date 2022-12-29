@@ -1,6 +1,7 @@
-import 'package:colla_chat/pages/chat/login/brightness_picker.dart';
-import 'package:colla_chat/pages/chat/login/locale_picker.dart';
+import 'package:colla_chat/pages/chat/me/settings/general/brightness_picker.dart';
+
 import 'package:colla_chat/pages/chat/login/ws_address_picker.dart';
+import 'package:colla_chat/pages/chat/me/settings/general/locale_picker.dart';
 import 'package:colla_chat/provider/app_data_provider.dart';
 import 'package:flutter/material.dart';
 
