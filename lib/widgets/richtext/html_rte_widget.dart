@@ -4,10 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rte/flutter_rte.dart';
 
+///html_editor_enhanced一样的实现，用于移动和web，但是是用webview实现的
+///所以可以用于其他
 class HtmlRteWidget extends StatefulWidget {
-  const HtmlRteWidget({Key? key, required this.title}) : super(key: key);
+  final double height;
+  final String? initialText;
+  final Function(String? result)? onSubmit;
 
-  final String title;
+  const HtmlRteWidget({
+    Key? key,
+    required this.height,
+    this.initialText,
+    this.onSubmit,
+  }) : super(key: key);
 
   @override
   State createState() => _HtmlRteWidgetState();
@@ -124,5 +133,11 @@ class _HtmlRteWidgetState extends State<HtmlRteWidget> {
             ],
           ),
         ));
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
   }
 }
