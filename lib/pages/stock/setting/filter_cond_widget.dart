@@ -9,7 +9,7 @@ import 'package:colla_chat/tool/dialog_util.dart';
 import 'package:colla_chat/widgets/common/app_bar_view.dart';
 import 'package:colla_chat/widgets/common/widget_mixin.dart';
 import 'package:colla_chat/widgets/data_bind/binging_data_table2.dart';
-import 'package:colla_chat/widgets/data_bind/column_field_widget.dart';
+import 'package:colla_chat/widgets/data_bind/data_field_widget.dart';
 import 'package:colla_chat/widgets/data_bind/form_input_widget.dart';
 import 'package:flutter/material.dart';
 
@@ -144,7 +144,7 @@ class _FilterCondWidgetState extends State<FilterCondWidget>
     Widget actionWidget = IconButton(
       onPressed: () async {
         bool? confirm = await DialogUtil.confirm(context,
-            content: 'Do you want to delete filterCond?');
+            content: 'Do you confirm to delete filterCond?');
         if (confirm == true) {
           FilterCond? e =
               await remoteFilterCondService.sendDelete(entity: filterCond);
@@ -157,6 +157,7 @@ class _FilterCondWidgetState extends State<FilterCondWidget>
         Icons.remove_circle_outline,
         color: Colors.yellow,
       ),
+      tooltip: AppLocalizations.t('Delete'),
     );
 
     return actionWidget;
@@ -239,7 +240,7 @@ class _FilterCondWidgetState extends State<FilterCondWidget>
   Widget build(BuildContext context) {
     List<Widget> rightWidgets = [
       IconButton(
-        tooltip: AppLocalizations.t('Add filter cond'),
+        tooltip: AppLocalizations.t('Add'),
         onPressed: () {
           filterCondController.currentIndex = -1;
           swiperController.move(1);
@@ -248,7 +249,7 @@ class _FilterCondWidgetState extends State<FilterCondWidget>
         icon: const Icon(Icons.add_circle_outline),
       ),
       IconButton(
-        tooltip: AppLocalizations.t('Refresh filter cond'),
+        tooltip: AppLocalizations.t('Refresh'),
         onPressed: () async {
           List<FilterCond> value = await remoteFilterCondService.sendFindAll();
           filterCondController.replaceAll(value);
