@@ -19,9 +19,20 @@ import 'package:colla_chat/widgets/data_bind/data_field_widget.dart';
 import 'package:colla_chat/widgets/data_bind/form_input_widget.dart';
 import 'package:flutter/material.dart';
 
+class PerformanceDataPageController extends DataPageController<Performance> {
+  @override
+  sort<S>(Comparable<S>? Function(Performance t) getFieldValue, int columnIndex,
+      String columnName, bool ascending) {
+    sortColumnIndex = columnIndex;
+    sortColumnName = columnName;
+    sortAscending = ascending;
+    notifyListeners();
+  }
+}
+
 /// 自选股当前日线的控制器
-final DataPageController<Performance> performanceController =
-    DataPageController<Performance>();
+final PerformanceDataPageController performanceDataPageController =
+    PerformanceDataPageController();
 
 ///自选股和分组的查询界面
 class PerformanceWidget extends StatefulWidget with TileDataMixin {
@@ -45,22 +56,6 @@ class PerformanceWidget extends StatefulWidget with TileDataMixin {
 
 class _PerformanceWidgetState extends State<PerformanceWidget>
     with TickerProviderStateMixin {
-  final List<PlatformDataField> searchDataField = [
-    PlatformDataField(
-        name: 'securityCode',
-        label: 'SecurityCode',
-        prefixIcon: Icon(
-          Icons.perm_identity_outlined,
-          color: myself.primary,
-        )),
-    PlatformDataField(
-        name: 'startDate',
-        label: 'StartDate',
-        prefixIcon: Icon(
-          Icons.date_range_outlined,
-          color: myself.primary,
-        )),
-  ];
   late final List<PlatformDataColumn> performanceDataColumns = [
     PlatformDataColumn(
       label: '股票代码',
@@ -89,7 +84,9 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       positiveColor: Colors.red,
       negativeColor: Colors.green,
       align: TextAlign.end,
-      width: 90,
+      width: 110,
+      onSort: (int index, bool ascending) => performanceDataPageController.sort(
+          (t) => t.basicEps, index, 'basicEps', ascending),
     ),
     PlatformDataColumn(
       label: '总营收',
@@ -97,6 +94,8 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       dataType: DataType.double,
       align: TextAlign.end,
       width: 140,
+      onSort: (int index, bool ascending) => performanceDataPageController.sort(
+          (t) => t.totalOperateIncome, index, 'totalOperateIncome', ascending),
     ),
     PlatformDataColumn(
       label: '归母净利润',
@@ -106,6 +105,8 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       negativeColor: Colors.green,
       align: TextAlign.end,
       width: 140,
+      onSort: (int index, bool ascending) => performanceDataPageController.sort(
+          (t) => t.parentNetProfit, index, 'parentNetProfit', ascending),
     ),
     PlatformDataColumn(
       label: '年营收增长',
@@ -115,6 +116,8 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       negativeColor: Colors.green,
       align: TextAlign.end,
       width: 100,
+      onSort: (int index, bool ascending) => performanceDataPageController.sort(
+          (t) => t.yoySales, index, 'yoySales', ascending),
     ),
     PlatformDataColumn(
       label: '年净利润增长',
@@ -123,7 +126,9 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       positiveColor: Colors.red,
       negativeColor: Colors.green,
       align: TextAlign.end,
-      width: 100,
+      width: 110,
+      onSort: (int index, bool ascending) => performanceDataPageController.sort(
+          (t) => t.yoyDeduNp, index, 'yoyDeduNp', ascending),
     ),
     PlatformDataColumn(
       label: '环比营收增长',
@@ -132,7 +137,9 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       positiveColor: Colors.red,
       negativeColor: Colors.green,
       align: TextAlign.end,
-      width: 100,
+      width: 110,
+      onSort: (int index, bool ascending) => performanceDataPageController.sort(
+          (t) => t.orLastMonth, index, 'orLastMonth', ascending),
     ),
     PlatformDataColumn(
       label: '环比净利润增长',
@@ -141,7 +148,9 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       positiveColor: Colors.red,
       negativeColor: Colors.green,
       align: TextAlign.end,
-      width: 120,
+      width: 130,
+      onSort: (int index, bool ascending) => performanceDataPageController.sort(
+          (t) => t.npLastMonth, index, 'npLastMonth', ascending),
     ),
     PlatformDataColumn(
       label: '净资产收益率',
@@ -151,6 +160,8 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       negativeColor: Colors.green,
       align: TextAlign.end,
       width: 100,
+      onSort: (int index, bool ascending) => performanceDataPageController.sort(
+          (t) => t.weightAvgRoe, index, 'weightAvgRoe', ascending),
     ),
     PlatformDataColumn(
       label: '毛利率',
@@ -160,6 +171,8 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       negativeColor: Colors.green,
       align: TextAlign.end,
       width: 80,
+      onSort: (int index, bool ascending) => performanceDataPageController.sort(
+          (t) => t.grossProfitMargin, index, 'grossProfitMargin', ascending),
     ),
     PlatformDataColumn(
         label: '',
@@ -167,37 +180,68 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
         inputType: InputType.custom,
         buildSuffix: _buildActionWidget),
   ];
-
-  late final FormInputController searchController =
-      FormInputController(searchDataField);
+  late final List<PlatformDataField> searchDataField;
+  late final FormInputController searchController;
   ExpansionTileController expansionTileController = ExpansionTileController();
-  int offset = performanceController.offset;
+  int offset = performanceDataPageController.offset;
+  String? sortColumnName = performanceDataPageController.sortColumnName;
+  bool sortAscending = performanceDataPageController.sortAscending;
 
   @override
   initState() {
-    performanceController.clear();
+    searchDataField = [
+      PlatformDataField(
+        name: 'securityCode',
+        label: 'SecurityCode',
+        cancel: true,
+        prefixIcon: IconButton(
+          onPressed: () {
+            searchController.setValue(
+                'securityCode', shareService.subscription);
+          },
+          icon: Icon(
+            Icons.perm_identity_outlined,
+            color: myself.primary,
+          ),
+        ),
+      ),
+      PlatformDataField(
+          name: 'startDate',
+          label: 'StartDate',
+          prefixIcon: Icon(
+            Icons.date_range_outlined,
+            color: myself.primary,
+          )),
+    ];
+    searchController = FormInputController(searchDataField);
     searchController.setValue(
         'startDate', DateUtil.formatDateQuarter(DateTime.now()));
-    performanceController.addListener(_updatePerformance);
+    performanceDataPageController.addListener(_updatePerformance);
     super.initState();
   }
 
   _updatePerformance() {
-    if (offset == performanceController.offset) {
-      setState(() {});
-    } else {
-      offset = performanceController.offset;
+    if (offset != performanceDataPageController.offset ||
+        sortColumnName != performanceDataPageController.sortColumnName ||
+        sortAscending != performanceDataPageController.sortAscending) {
+      offset = performanceDataPageController.offset;
+      sortColumnName = performanceDataPageController.sortColumnName;
+      sortAscending = performanceDataPageController.sortAscending;
+      String? orderBy;
+      if (sortColumnName != null) {
+        orderBy = '$sortColumnName ${sortAscending ? 'asc' : 'desc'}';
+      }
       Map<String, dynamic> values = searchController.getValues();
       String? securityCode = values['securityCode'];
       String? startDate = values['startDate'];
       _refresh(
-        securityCode: securityCode,
-        startDate: startDate,
-      );
+          securityCode: securityCode, startDate: startDate, orderBy: orderBy);
+    } else {
+      setState(() {});
     }
   }
 
-  Widget _buildActionWidget(int index, dynamic dayLine) {
+  Widget _buildActionWidget(int index, dynamic performance) {
     Widget actionWidget = Row(
       children: [
         const SizedBox(
@@ -205,7 +249,7 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
         ),
         IconButton(
           onPressed: () async {
-            String tsCode = dayLine.tsCode;
+            String tsCode = performance.securityCode;
             Share? share = await shareService.findShare(tsCode);
             String name = share?.name ?? '';
             multiStockLineController.put(tsCode, name);
@@ -222,21 +266,22 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
     return actionWidget;
   }
 
-  _refresh({String? securityCode, String? startDate}) async {
-    int offset = performanceController.offset;
-    int limit = performanceController.limit;
-    int count = performanceController.count;
+  _refresh({String? securityCode, String? startDate, String? orderBy}) async {
+    int offset = performanceDataPageController.offset;
+    int limit = performanceDataPageController.limit;
+    int count = performanceDataPageController.count;
     Map<String, dynamic> responseData =
         await remotePerformanceService.sendFindByQDate(
             securityCode: securityCode,
             startDate: startDate,
             from: offset,
             limit: limit,
+            orderBy: orderBy,
             count: count);
     count = responseData['count'];
     List<Performance> performances = responseData['data'];
-    performanceController.count = count;
-    performanceController.replaceAll(performances);
+    performanceDataPageController.count = count;
+    performanceDataPageController.replaceAll(performances);
   }
 
   /// 构建搜索条件
@@ -259,6 +304,7 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
 
     formInputWidget = ExpansionTile(
       title: Text(AppLocalizations.t('Search')),
+      initiallyExpanded: true,
       controller: expansionTileController,
       children: [formInputWidget],
     );
@@ -267,6 +313,8 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
   }
 
   _onOk(Map<String, dynamic> values) async {
+    performanceDataPageController.reset();
+
     String? securityCode = values['securityCode'];
     String? startDate = values['startDate'];
     _refresh(
@@ -287,7 +335,7 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
       horizontalMargin: 10.0,
       columnSpacing: 0.0,
       platformDataColumns: performanceDataColumns,
-      controller: performanceController,
+      controller: performanceDataPageController,
       fixedLeftColumns: 3,
     );
   }
@@ -310,7 +358,7 @@ class _PerformanceWidgetState extends State<PerformanceWidget>
 
   @override
   void dispose() {
-    performanceController.removeListener(_updatePerformance);
+    performanceDataPageController.removeListener(_updatePerformance);
     super.dispose();
   }
 }
