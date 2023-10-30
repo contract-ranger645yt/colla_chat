@@ -46,7 +46,7 @@ class QPerformanceWidget extends StatefulWidget with TileDataMixin {
   String get routeName => 'qperformance';
 
   @override
-  IconData get iconData => Icons.bar_chart;
+  IconData get iconData => Icons.area_chart;
 
   @override
   String get title => 'QPerformance';
