@@ -45,7 +45,7 @@ class ImageNodeComponent extends PositionComponent
   Future<void> onLoad() async {
     if (modelNode.image == null) {
       final image = await game.images
-          .fromBase64('${modelNode.name}.png', modelNode.imageContent!);
+          .fromBase64('${modelNode.name}.png', modelNode.content!);
       modelNode.image = image;
     }
     if (modelNode.image != null) {
