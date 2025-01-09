@@ -21,9 +21,9 @@ import './condition_import/unsupport.dart'
 
 /// 适用于移动手机（无数据限制），desktop和chrome浏览器的sqlite3的数据库（50M数据限制）
 class Sqlite3 extends DataStore {
-  late CommonDatabase db;
+  CommonDatabase? db;
 
-  open({String name = dbname}) async {
+  Future<bool> open({String name = dbname}) async {
     for (int i = 0; i < 3; i++) {
       try {
         db = await sqlite3_open.openSqlite3(name: name);
@@ -32,15 +32,17 @@ class Sqlite3 extends DataStore {
         await Future.delayed(Duration(milliseconds: (i + 1) * 100));
       }
     }
-    //开发调试阶段，每次都重建数据库表
-    //db.userVersion = 0;
-    await init(db);
+
+    return db != null;
   }
 
-  init(CommonDatabase db) async {
+  Future<bool> init() async {
+    if (db == null) {
+      return false;
+    }
     int userVersion = 0;
     try {
-      userVersion = db.userVersion;
+      userVersion = db!.userVersion;
     } catch (e) {
       print('sqlite3 db get userVersion failure:$e');
     }
@@ -71,13 +73,15 @@ class Sqlite3 extends DataStore {
       }
     }
     try {
-      db.userVersion = 1;
+      db!.userVersion = 1;
     } catch (e) {
       print('sqlite3 db set userVersion 1 failure:$e');
     }
     for (GeneralBaseService service in ServiceLocator.services.values) {
       service.dataStore = this;
     }
+
+    return true;
   }
 
   reset() {
@@ -89,7 +93,10 @@ class Sqlite3 extends DataStore {
 
   /// 关闭数据库
   close() {
-    db.dispose();
+    if (db != null) {
+      db!.dispose();
+      db == null;
+    }
   }
 
   File? backup() {
@@ -100,7 +107,7 @@ class Sqlite3 extends DataStore {
     return null;
   }
 
-  restore() {
+  restore() async {
     File file = File(appDataProvider.sqlite3Path);
     if (file.existsSync()) {
       close();
@@ -110,7 +117,8 @@ class Sqlite3 extends DataStore {
     if (file.existsSync()) {
       file.renameSync(appDataProvider.sqlite3Path);
     }
-    open();
+    await open();
+    await init();
   }
 
   /// 删除数据库
@@ -121,13 +129,13 @@ class Sqlite3 extends DataStore {
   /// @param {*} sqls
   /// @param {*} params
   @override
-  execute(List<Sql> sqls) {
+  dynamic execute(List<Sql> sqls) {
     for (var sql in sqls) {
       if (sql.params != null) {
         var params = sql.params;
-        db.execute(sql.clause, params!);
+        db!.execute(sql.clause, params!);
       } else {
-        db.execute(sql.clause);
+        db!.execute(sql.clause);
       }
       logger.i('execute sql:${sql.clause}');
       // logger.i('execute sql params:${sql.params}');
@@ -141,9 +149,9 @@ class Sqlite3 extends DataStore {
   dynamic run(Sql sql) {
     if (sql.params != null) {
       var params = sql.params;
-      db.execute(sql.clause, params!);
+      db!.execute(sql.clause, params!);
     } else {
-      db.execute(sql.clause);
+      db!.execute(sql.clause);
     }
     // logger.i('execute sql:${sql.clause}');
     // logger.i('execute sql params:${sql.params}');
@@ -167,14 +175,14 @@ class Sqlite3 extends DataStore {
   }
 
   /// 删除表
-  drop(String tableName) {
+  dynamic drop(String tableName) {
     var query = sqlBuilder.drop(tableName);
 
     return run(Sql(query));
   }
 
   vacuum() {
-    db.execute('VACUUM');
+    db!.execute('VACUUM');
   }
 
   @override
@@ -204,7 +212,7 @@ class Sqlite3 extends DataStore {
         limit: limit,
         offset: offset);
     whereArgs ??= [];
-    var results = db.select(clause, whereArgs);
+    var results = db!.select(clause, whereArgs);
     // logger.i('execute sql:$clause');
     // logger.i('execute sql params:$whereArgs');
 
@@ -234,7 +242,7 @@ class Sqlite3 extends DataStore {
     );
     clause = 'select count(*) from ($clause)';
     whereArgs = whereArgs ?? [];
-    var totalResults = db.select(clause, whereArgs);
+    var totalResults = db!.select(clause, whereArgs);
     // logger.i('execute sql:$clause');
     // logger.i('execute sql params:$whereArgs');
     var rowsNumber = TypeUtil.firstIntValue(totalResults);
@@ -295,7 +303,7 @@ class Sqlite3 extends DataStore {
     Map<String, dynamic> map = JsonUtil.toJson(entity) as Map<String, dynamic>;
     Sql sql = sqlBuilder.insert(table, map);
     run(sql);
-    int key = db.lastInsertRowId;
+    int key = db!.lastInsertRowId;
     Object? id = EntityUtil.getId(entity);
     if (id == null) {
       EntityUtil.setId(entity, key);
@@ -330,7 +338,7 @@ class Sqlite3 extends DataStore {
     Sql sql = sqlBuilder.delete(table, where!, whereArgs);
 
     run(sql);
-    int result = db.getUpdatedRows();
+    int result = db!.updatedRows;
 
     return result;
   }
@@ -351,7 +359,7 @@ class Sqlite3 extends DataStore {
     Sql sql = sqlBuilder.update(table, map, where!, whereArgs);
 
     run(sql);
-    int result = db.getUpdatedRows();
+    int result = db!.updatedRows;
 
     return result;
   }
@@ -413,7 +421,7 @@ class Sqlite3 extends DataStore {
         }
       }
     }
-    var results = db.getUpdatedRows();
+    var results = db!.updatedRows;
     return results;
   }
 }
