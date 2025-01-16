@@ -25,7 +25,7 @@ class DataColumnEditWidget extends StatelessWidget with TileDataMixin {
   String get routeName => 'data_column_edit';
 
   @override
-  IconData get iconData => Icons.edit_attributes_outlined;
+  IconData get iconData => Icons.view_column_outlined;
 
   @override
   String get title => 'DataColumnEdit';
